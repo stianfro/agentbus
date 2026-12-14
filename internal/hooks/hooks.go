@@ -15,26 +15,44 @@ import (
 
 // Env provides process environment metadata for hook execution.
 type Env struct {
-	RexSession string
-	RexBlock   string
-	AgentID    string
-	AgentName  string
-	Zone       string
-	Policy     protocol.Policy
-	PID        int
+	RexSession     string
+	RexBlock       string
+	AgentID        string
+	AgentName      string
+	Zone           string
+	Policy         protocol.Policy
+	RootSessionRef string
+	PID            int
 }
 
 // EnvFromOS reads hook environment variables from the current process.
 func EnvFromOS() Env {
 	return Env{
-		RexSession: os.Getenv("REX_SESSION"),
-		RexBlock:   os.Getenv("REX_BLOCK"),
-		AgentID:    os.Getenv("AGENTBUS_ID"),
-		AgentName:  os.Getenv("AGENTBUS_NAME"),
-		Zone:       os.Getenv("AGENTBUS_ZONE"),
-		Policy:     protocol.Policy(os.Getenv("AGENTBUS_POLICY")),
-		PID:        os.Getppid(),
+		RexSession:     os.Getenv("REX_SESSION"),
+		RexBlock:       os.Getenv("REX_BLOCK"),
+		AgentID:        os.Getenv("AGENTBUS_ID"),
+		AgentName:      os.Getenv("AGENTBUS_NAME"),
+		Zone:           os.Getenv("AGENTBUS_ZONE"),
+		Policy:         protocol.Policy(os.Getenv("AGENTBUS_POLICY")),
+		RootSessionRef: os.Getenv("ANTIGRAVITY_ROOT_CONVERSATION_ID"),
+		PID:            os.Getppid(),
 	}
+}
+
+// isSubagentHook reports whether a hook invocation originated from an ephemeral
+// child subagent rather than the top-level pane session. Subagents inherit the
+// parent's terminal env (such as REX_BLOCK), so letting them drain would steal
+// messages addressed to the parent session.
+func isSubagentHook(harness protocol.Harness, env Env, payload map[string]any, sessionRef string) bool {
+	// Claude Code sets agent_id / agent_type on subagent hook payloads.
+	if firstString(payload, "agent_id", "agentId", "agent_type", "agentType", "subagent_id", "parent_thread_id") != "" {
+		return true
+	}
+	// Antigravity sets ANTIGRAVITY_ROOT_CONVERSATION_ID; child subagents have a distinct conversationId.
+	if harness == protocol.HarnessAgy && env.RootSessionRef != "" && sessionRef != "" && env.RootSessionRef != sessionRef {
+		return true
+	}
+	return false
 }
 
 // Run executes a harness lifecycle hook, reading JSON stdin and writing the
@@ -51,6 +69,9 @@ func Run(ctx context.Context, c *client.Client, harness protocol.Harness, event 
 	}
 
 	sessionRef := firstString(payload, "conversationId", "session_id", "sessionId")
+	if isSubagentHook(harness, env, payload, sessionRef) {
+		return writeEmpty(harness, stdout)
+	}
 	cwd := firstString(payload, "cwd")
 	if cwd == "" {
 		if ws, ok := payload["workspacePaths"].([]any); ok && len(ws) > 0 {

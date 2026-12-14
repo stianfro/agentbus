@@ -478,7 +478,7 @@ func (s *Store) Send(req protocol.SendRequest) (protocol.Message, protocol.Agent
 			if fromName == "" {
 				fromName = sender.Name
 			}
-			if fromHarness == "" {
+			if (fromHarness == "" || fromHarness == protocol.HarnessCustom) && sender.Harness != "" {
 				fromHarness = sender.Harness
 			}
 			if fromZone == "" {

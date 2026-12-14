@@ -85,7 +85,37 @@ func TestAgyAndClaudeAndCodexHooks(t *testing.T) {
 		t.Fatalf("unexpected codex output: %s", out.String())
 	}
 
-	// 5. Fail-open when daemon socket is missing.
+	// 5. Subagent hooks must NOT steal messages addressed to the parent pane.
+	_, _ = c.Send(ctx, protocol.SendRequest{FromName: "peer", To: "blk:claude", Body: "For parent only"})
+	out.Reset()
+	if err := hooks.Run(ctx, c, protocol.HarnessClaude, "post-tool", claudeEnv, strings.NewReader(`{"session_id":"cc-1","agent_id":"sub-123","agent_type":"worker"}`), &out); err != nil {
+		t.Fatalf("claude subagent post-tool: %v", err)
+	}
+	if strings.TrimSpace(out.String()) != "{}" {
+		t.Fatalf("expected subagent hook to be a no-op, got %q", out.String())
+	}
+	// Parent still has its unread message intact.
+	drained, err := c.Drain(ctx, "blk:claude", true)
+	if err != nil || len(drained.Messages) != 1 || drained.Messages[0].Body != "For parent only" {
+		t.Fatalf("parent message was stolen by subagent: %+v (err=%v)", drained.Messages, err)
+	}
+
+	// agy subagent (conversationId != RootSessionRef) must also be a no-op.
+	_, _ = c.Send(ctx, protocol.SendRequest{FromName: "peer", To: "blk:agy", Body: "For agy root only"})
+	agySubEnv := hooks.Env{RexSession: "s1", RexBlock: "blk:agy", RootSessionRef: "conv-root"}
+	out.Reset()
+	if err := hooks.Run(ctx, c, protocol.HarnessAgy, "pre-invocation", agySubEnv, strings.NewReader(`{"conversationId":"conv-child"}`), &out); err != nil {
+		t.Fatalf("agy subagent pre-invocation: %v", err)
+	}
+	if strings.TrimSpace(out.String()) != "{}" {
+		t.Fatalf("expected agy subagent hook to be a no-op, got %q", out.String())
+	}
+	drainedAgy, _ := c.Drain(ctx, "blk:agy", true)
+	if len(drainedAgy.Messages) != 1 {
+		t.Fatalf("agy parent message was stolen by subagent: %+v", drainedAgy.Messages)
+	}
+
+	// 6. Fail-open when daemon socket is missing.
 	deadClient := client.New(filepath.Join(t.TempDir(), "missing.sock"))
 	out.Reset()
 	if err := hooks.Run(ctx, deadClient, protocol.HarnessAgy, "pre-invocation", agyEnv, strings.NewReader(`{}`), &out); err != nil {
