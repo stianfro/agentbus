@@ -21,7 +21,11 @@ import (
 	"github.com/stianfro/agentbus/internal/protocol"
 )
 
-const version = "0.1.0"
+var (
+	version = "dev"
+	commit  = "none"
+	date    = "unknown"
+)
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -54,7 +58,11 @@ func run(args []string) error {
 		printUsage()
 		return nil
 	case "version", "--version":
-		fmt.Printf("agentbus %s\n", version)
+		if commit != "none" || date != "unknown" {
+			fmt.Printf("agentbus %s (commit %s, built %s)\n", version, commit, date)
+		} else {
+			fmt.Printf("agentbus %s\n", version)
+		}
 		return nil
 	case "daemon":
 		return cmdDaemon(socket, rest)

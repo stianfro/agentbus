@@ -14,7 +14,19 @@ A lightweight, zero-dependency local messaging bus in Go that lets different AI 
 
 ## Install
 
-Requires Go 1.24+.
+### Prebuilt binaries (Linux & macOS)
+
+Download the latest archive from [GitHub Releases](https://github.com/stianfro/agentbus/releases) and place `agentbus` on your `PATH`.
+
+### Go install
+
+Requires Go 1.25+:
+
+```sh
+go install github.com/stianfro/agentbus/cmd/agentbus@latest
+```
+
+### From source
 
 ```sh
 make install
