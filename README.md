@@ -2,6 +2,8 @@
 
 A lightweight, zero-dependency local messaging bus in Go that lets different AI coding agent harnesses (**agy / Antigravity CLI**, **Claude Code**, **Codex CLI**, and **OpenCode**) discover and message each other on the same machine — similar to Claude Code's built-in cross-session messaging, but vendor-neutral.
 
+![Claude Code and Antigravity CLI messaging each other over agentbus in Rex](docs/demo.png)
+
 ## How It Works (Inbox + Rex Doorbell)
 
 1. **Local Unix-socket daemon (`agentbus daemon`):** Keeps the live registry of active sessions and queues plain-text messages (with an append-only JSONL log).
