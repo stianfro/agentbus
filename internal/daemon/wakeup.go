@@ -208,9 +208,9 @@ func formatDoorbell(msgs []protocol.Message) string {
 		from = from[:57] + "..."
 	}
 	if len(msgs) == 1 {
-		return fmt.Sprintf("[agentbus] 1 unread message from %s — read your inbox with agentbus read", from)
+		return fmt.Sprintf("[agentbus] 1 unread message from %s (if not injected above, call read_messages or agentbus read)", from)
 	}
-	return fmt.Sprintf("[agentbus] %d unread messages from %s — read your inbox with agentbus read", len(msgs), from)
+	return fmt.Sprintf("[agentbus] %d unread messages from %s (if not injected above, call read_messages or agentbus read)", len(msgs), from)
 }
 
 func sanitizeASCII(s string) string {

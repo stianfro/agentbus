@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/stianfro/agentbus/internal/protocol"
@@ -132,10 +133,13 @@ func (r *Rex) Discover(ctx context.Context) ([]protocol.Agent, error) {
 		return nil, fmt.Errorf("parse rex ls: %w", err)
 	}
 
-	var agents []protocol.Agent
+	var locs []protocol.MuxLocation
 	for _, sess := range sl.Sessions {
 		wraw, err := r.exec(ctx, "window", "ls", "-s", sess.SessionID, "--json")
 		if err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
 			continue
 		}
 		var wl rexWindowList
@@ -148,21 +152,59 @@ func (r *Rex) Discover(ctx context.Context) ([]protocol.Agent, error) {
 					if blk.CreatorName != "com.superlogical.terminal" {
 						continue
 					}
-					loc := protocol.MuxLocation{
+					locs = append(locs, protocol.MuxLocation{
 						Backend:      "rex",
 						SessionID:    sess.SessionID,
 						SessionLabel: sess.Label,
 						WindowID:     win.WindowID,
 						WindowLabel:  win.Label,
 						BlockID:      blk.BlockID,
-					}
-					agent, ok := r.inspectForDiscovery(ctx, loc)
-					if ok {
-						agents = append(agents, agent)
-					}
+					})
 				}
 			}
 		}
+	}
+
+	if len(locs) == 0 {
+		return nil, nil
+	}
+
+	// Inspect terminal blocks concurrently with bounded parallelism.
+	const maxWorkers = 8
+	workers := maxWorkers
+	if len(locs) < workers {
+		workers = len(locs)
+	}
+	jobs := make(chan protocol.MuxLocation, len(locs))
+	for _, loc := range locs {
+		jobs <- loc
+	}
+	close(jobs)
+
+	var (
+		mu     sync.Mutex
+		agents []protocol.Agent
+		wg     sync.WaitGroup
+	)
+	for i := 0; i < workers; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for loc := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
+				if agent, ok := r.inspectForDiscovery(ctx, loc); ok {
+					mu.Lock()
+					agents = append(agents, agent)
+					mu.Unlock()
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
 	}
 	return agents, nil
 }

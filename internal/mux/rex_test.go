@@ -9,11 +9,9 @@ import (
 )
 
 func TestRexDiscoverAndStateAggregation(t *testing.T) {
-	var calls [][]string
 	r := &Rex{
 		Binary: "rex",
 		Run: func(_ context.Context, args ...string) ([]byte, error) {
-			calls = append(calls, args)
 			cmd := strings.Join(args, " ")
 			switch cmd {
 			case "ls --json":
