@@ -1,0 +1,25 @@
+{
+  "agentbus": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "agentbus hook agy session-start",
+        "timeout": 5
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "agentbus hook agy pre-invocation",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "agentbus hook agy stop",
+        "timeout": 5
+      }
+    ]
+  }
+}

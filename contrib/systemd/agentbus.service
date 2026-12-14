@@ -1,0 +1,13 @@
+[Unit]
+Description=agentbus - local cross-harness messaging daemon for AI coding agents
+After=default.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/agentbus daemon --mux rex
+Restart=on-failure
+RestartSec=2
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+
+[Install]
+WantedBy=default.target

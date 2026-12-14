@@ -1,0 +1,5 @@
+/bin/
+/agentbus
+*.test
+coverage.out
+.DS_Store
